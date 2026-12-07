@@ -568,21 +568,21 @@ async function initPoster(wrapper: HTMLElement): Promise<void> {
   const qrCanvas = document.getElementById(qrId) as HTMLCanvasElement | null
   const qrReady = qrCanvas
     ? qrcodePromise
-      .then(({ default: QRCode }) => QRCode.toCanvas(qrCanvas, pageUrl, {
-        width: 60,
-        margin: 1,
-        color: { light: '#ffffffff', dark: '#111827ff' },
-        errorCorrectionLevel: 'M',
-      }))
-      .catch((err) => {
-        console.error('Failed to generate QR code:', err)
-        const ctx = qrCanvas.getContext('2d')
-        if (ctx) {
-          ctx.fillStyle = '#ef4444'
-          ctx.font = '8px monospace'
-          ctx.fillText('QR error', 2, 32)
-        }
-      })
+        .then(({ default: QRCode }) => QRCode.toCanvas(qrCanvas, pageUrl, {
+          width: 60,
+          margin: 1,
+          color: { light: '#ffffffff', dark: '#111827ff' },
+          errorCorrectionLevel: 'M',
+        }))
+        .catch((err) => {
+          console.error('Failed to generate QR code:', err)
+          const ctx = qrCanvas.getContext('2d')
+          if (ctx) {
+            ctx.fillStyle = '#ef4444'
+            ctx.font = '8px monospace'
+            ctx.fillText('QR error', 2, 32)
+          }
+        })
     : Promise.resolve()
 
   // 2. Route map (no controls, static display; canvas paths capture more reliably)
