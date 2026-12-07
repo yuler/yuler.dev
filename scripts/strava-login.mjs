@@ -22,7 +22,9 @@ const CHROME_HEADER_HASH_LENGTH = 32
 const READ_COOKIES = String.raw`
 import base64, json, os, sqlite3
 
-def chrome_password():
+def chrome_passwords():
+    passwords = []
+    seen = set()
     try:
         import gi
         gi.require_version("Secret", "1")
@@ -38,11 +40,16 @@ def chrome_password():
                     secret = item.get_secret()
                     raw = secret.get() if secret else None
                     if raw:
-                        return bytes(raw)
+                        value = bytes(raw)
+                        if value not in seen:
+                            seen.add(value)
+                            passwords.append(value)
     except Exception:
         pass
     # Default fallback used by Chromium on Linux when Secret Service is unavailable
-    return b"peanuts"
+    if not passwords:
+        passwords.append(b"peanuts")
+    return passwords
 
 def profiles():
     candidate_bases = [
@@ -91,7 +98,7 @@ for db in profiles():
         continue
 
 print(json.dumps({
-    "password": base64.b64encode(chrome_password()).decode("ascii"),
+    "passwords": [base64.b64encode(password).decode("ascii") for password in chrome_passwords()],
     "cookies": cookies,
 }))
 `
@@ -170,10 +177,21 @@ export function readStravaCookies() {
         return
       }
       const payload = JSON.parse(Buffer.concat(stdout).toString('utf8'))
-      const key = crypto.pbkdf2Sync(Buffer.from(payload.password, 'base64'), 'saltysalt', 1, 16, 'sha1')
+      const passwords = Array.isArray(payload.passwords)
+        ? payload.passwords
+        : [payload.password].filter(Boolean)
+      const keys = passwords.map(password =>
+        crypto.pbkdf2Sync(Buffer.from(password, 'base64'), 'saltysalt', 1, 16, 'sha1'),
+      )
       const cookies = []
       for (const cookie of payload.cookies) {
-        const value = decryptCookie(Buffer.from(cookie.encrypted, 'base64'), key)
+        const blob = Buffer.from(cookie.encrypted, 'base64')
+        let value = null
+        for (const key of keys) {
+          value = decryptCookie(blob, key)
+          if (value)
+            break
+        }
         if (!value)
           continue
         cookies.push({
