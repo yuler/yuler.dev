@@ -177,15 +177,8 @@ export default defineConfig({
       },
     },
     build: {
+      // Keep the warning high: mermaid (+ katex) is an intentional async island on a few posts.
       chunkSizeWarningLimit: 3000,
-      rollupOptions: {
-        output: {
-          manualChunks(id) {
-            if (/node_modules\/(?:@mermaid-js\/|mermaid(?:\/|$))/.test(id))
-              return 'mermaid'
-          },
-        },
-      },
     },
   },
 })

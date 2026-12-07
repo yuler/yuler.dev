@@ -807,7 +807,7 @@ function findSlideIndexFromHash(rawHash?: string | null): number | null {
     return null
 
   // 1. Direct page number: e.g. "3"
-  const directNum = parseInt(clean, 10)
+  const directNum = Number.parseInt(clean, 10)
   if (!Number.isNaN(directNum) && String(directNum) === clean) {
     if (directNum >= 1 && directNum <= totalSlides) {
       return directNum
@@ -817,7 +817,7 @@ function findSlideIndexFromHash(rawHash?: string | null): number | null {
   // 2. Number prefix: e.g. "3-topology", "03-topology", "slide-3"
   const prefixMatch = clean.match(/^(?:slide-)?(\d+)(?:-.*)?$/i)
   if (prefixMatch) {
-    const num = parseInt(prefixMatch[1], 10)
+    const num = Number.parseInt(prefixMatch[1], 10)
     if (!Number.isNaN(num) && num >= 1 && num <= totalSlides) {
       return num
     }
@@ -1096,7 +1096,9 @@ btnCopyLink?.addEventListener('click', async () => {
   try {
     await navigator.clipboard.writeText(url)
     btnCopyLink.textContent = '已复制'
-    setTimeout(() => { btnCopyLink.textContent = original }, 1500)
+    setTimeout(() => {
+      btnCopyLink.textContent = original
+    }, 1500)
   }
   catch {
     const input = document.createElement('input')
@@ -1106,7 +1108,9 @@ btnCopyLink?.addEventListener('click', async () => {
     document.execCommand('copy')
     document.body.removeChild(input)
     btnCopyLink.textContent = '已复制'
-    setTimeout(() => { btnCopyLink.textContent = original }, 1500)
+    setTimeout(() => {
+      btnCopyLink.textContent = original
+    }, 1500)
   }
 })
 

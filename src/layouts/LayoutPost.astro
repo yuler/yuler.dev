@@ -14,9 +14,11 @@ interface Props {
       alt: string
     }
   }
+  /** Only load the Mermaid bootstrap when the post body has mermaid fences. */
+  enableMermaid?: boolean
 }
 
-const { frontmatter } = Astro.props
+const { frontmatter, enableMermaid = false } = Astro.props
 
 const site = Astro.site ?? new URL('https://yuler.dev')
 const ogImage = frontmatter.image?.url
@@ -32,8 +34,9 @@ const ogImage = frontmatter.image?.url
   articlePublishedTime={frontmatter.date.toISOString()}
 >
   <slot />
-  <!-- Mermaid: post diagrams are author-written MDX only; strict security is appropriate. -->
-  <script>
+  {/* Mermaid: post diagrams are author-written MDX only; strict security is appropriate. */}
+  {enableMermaid && (
+    <script>
 function initMermaid() {
   const blocks = document.querySelectorAll('pre[data-language="mermaid"]')
   if (!blocks.length)
@@ -76,4 +79,5 @@ else {
   scheduleMermaid()
 }
 </script>
+  )}
 </Layout>

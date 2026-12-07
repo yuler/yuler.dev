@@ -32,7 +32,6 @@
     "@fontsource/inter": "^5.3.0",
     "@tailwindcss/typography": "^0.5.20",
     "@tailwindcss/vite": "^4.3.3",
-    "@yuler/utils": "^0.3.1",
     "astro": "^6.4.8",
     "date-fns": "^4.4.0",
     "html-to-image": "^1.11.13",
