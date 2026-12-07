@@ -175,7 +175,6 @@ const coreStats = stats.slice(0, POSTER_STATS_COUNT)
 
 <script>
 import L from 'leaflet'
-import QRCode from 'qrcode'
 import {
   addLightBasemapTiles,
   LEAFLET_MAP_OPTIONS_FRACTIONAL_ZOOM,
@@ -186,6 +185,8 @@ import {
 
 /** Poster capture only runs after the share dialog opens; html-to-image stays dynamic. */
 const htmlToImagePromise = import('html-to-image')
+/** QR is only needed when the share dialog opens. */
+const qrcodePromise = import('qrcode')
 
 const dialogFocusStack: HTMLElement[] = []
 const leafletMaps = new Map<string, L.Map>()
@@ -566,12 +567,14 @@ async function initPoster(wrapper: HTMLElement): Promise<void> {
   // 1. QR Code — opaque light modules so capture never shows map bleed-through
   const qrCanvas = document.getElementById(qrId) as HTMLCanvasElement | null
   const qrReady = qrCanvas
-    ? QRCode.toCanvas(qrCanvas, pageUrl, {
+    ? qrcodePromise
+      .then(({ default: QRCode }) => QRCode.toCanvas(qrCanvas, pageUrl, {
         width: 60,
         margin: 1,
         color: { light: '#ffffffff', dark: '#111827ff' },
         errorCorrectionLevel: 'M',
-      }).catch((err) => {
+      }))
+      .catch((err) => {
         console.error('Failed to generate QR code:', err)
         const ctx = qrCanvas.getContext('2d')
         if (ctx) {

@@ -4,7 +4,6 @@ import ArrowUpRight from '../icons/ArrowUpRight.astro'
 import Globe from '../icons/Globe.astro'
 import MapFold from '../icons/MapFold.astro'
 import MapPin from '../icons/MapPin.astro'
-import 'leaflet/dist/leaflet.css'
 
 interface Props {
   class?: string
@@ -72,27 +71,44 @@ const {
 </div>
 
 <script>
-  import L from 'leaflet'
-  import {
-    addLightBasemapTiles,
-    BASEMAP_CHANGED_EVENT,
-    getProvider,
-    LEAFLET_MAP_OPTIONS_FRACTIONAL_ZOOM,
-    LEAFLET_MAP_OPTIONS_ZOOM_ANIMATION,
-    resolveBasemapProvider,
-    syncProviderIcon,
-    toggleProvider,
-    toMapCoords,
-  } from '../../lib/leafletTiles'
+  import type { Map as LeafletMap } from 'leaflet'
 
-  const locationMapInstances = new Map<HTMLElement, L.Map>()
+  type LeafletTiles = typeof import('../../lib/leafletTiles')
+  // @types/leaflet is `export =`; Vite still exposes `.default` at runtime.
+  type LeafletNS = typeof import('leaflet')
 
-  function initLocationMap(el: HTMLElement) {
+  let leafletPromise: Promise<{ L: LeafletNS, tiles: LeafletTiles }> | null = null
+  const locationMapInstances = new Map<HTMLElement, LeafletMap>()
+
+  function loadLeaflet() {
+    if (!leafletPromise) {
+      leafletPromise = Promise.all([
+        import('leaflet'),
+        import('leaflet/dist/leaflet.css?inline'),
+        import('../../lib/leafletTiles'),
+      ]).then(([leafletMod, cssMod, tiles]) => {
+        const mod = leafletMod as unknown as { default?: LeafletNS } & LeafletNS
+        const L = (mod.default ?? mod) as LeafletNS
+        const cssText = (cssMod as { default: string }).default
+        if (cssText && !document.getElementById('leaflet-css-inline')) {
+          const style = document.createElement('style')
+          style.id = 'leaflet-css-inline'
+          style.textContent = cssText
+          document.head.appendChild(style)
+        }
+        return { L, tiles }
+      })
+    }
+    return leafletPromise
+  }
+
+  async function initLocationMap(el: HTMLElement) {
+    const { L, tiles } = await loadLeaflet()
     locationMapInstances.get(el)?.remove()
 
     const rawLat = Number.parseFloat(el.dataset.lat || '0')
     const rawLng = Number.parseFloat(el.dataset.lng || '0')
-    const [lat, lng] = toMapCoords(rawLat, rawLng)
+    const [lat, lng] = tiles.toMapCoords(rawLat, rawLng)
 
     const map = L.map(el, {
       center: [lat, lng],
@@ -104,48 +120,83 @@ const {
       doubleClickZoom: false,
       boxZoom: false,
       keyboard: false,
-      ...LEAFLET_MAP_OPTIONS_FRACTIONAL_ZOOM,
-      ...LEAFLET_MAP_OPTIONS_ZOOM_ANIMATION,
+      ...tiles.LEAFLET_MAP_OPTIONS_FRACTIONAL_ZOOM,
+      ...tiles.LEAFLET_MAP_OPTIONS_ZOOM_ANIMATION,
     })
 
-    addLightBasemapTiles(map, { labels: true })
+    tiles.addLightBasemapTiles(map, { labels: true })
     locationMapInstances.set(el, map)
   }
 
-  function syncAllLocationButtons() {
-    const provider = getProvider()
+  async function syncAllLocationButtons() {
+    const { tiles } = await loadLeaflet()
+    const provider = tiles.getProvider()
     document.querySelectorAll<HTMLElement>('.location-provider-btn').forEach((btn) => {
-      syncProviderIcon(btn, provider)
+      tiles.syncProviderIcon(btn, provider)
     })
   }
 
   async function initAllLocationMaps() {
-    await resolveBasemapProvider()
-    document.querySelectorAll<HTMLElement>('.location-map').forEach(initLocationMap)
-    syncAllLocationButtons()
+    const { tiles } = await loadLeaflet()
+    await tiles.resolveBasemapProvider()
+    await Promise.all(
+      [...document.querySelectorAll<HTMLElement>('.location-map')].map(el => initLocationMap(el)),
+    )
+    await syncAllLocationButtons()
   }
 
-  document.addEventListener('click', (e) => {
+  document.addEventListener('click', async (e) => {
     const btn = (e.target as HTMLElement).closest<HTMLButtonElement>('.location-provider-btn')
     if (!btn)
       return
-    toggleProvider()
+    const { tiles } = await loadLeaflet()
+    tiles.toggleProvider()
   })
 
-  document.addEventListener(BASEMAP_CHANGED_EVENT, () => {
-    syncAllLocationButtons()
-    document.querySelectorAll<HTMLElement>('.location-map').forEach(initLocationMap)
+  function scheduleLocationMaps() {
+    const run = () => {
+      void initAllLocationMaps()
+    }
+    const target = document.querySelector('.location-map')
+    if (target && 'IntersectionObserver' in window) {
+      const io = new IntersectionObserver((entries) => {
+        if (entries.some(entry => entry.isIntersecting)) {
+          io.disconnect()
+          run()
+        }
+      }, { rootMargin: '120px' })
+      io.observe(target)
+      return
+    }
+    if (typeof requestIdleCallback !== 'undefined')
+      requestIdleCallback(run, { timeout: 2000 })
+    else
+      setTimeout(run, 0)
+  }
+
+  document.addEventListener('basemap-provider-changed', () => {
+    void syncAllLocationButtons()
+    document.querySelectorAll<HTMLElement>('.location-map').forEach((el) => {
+      void initLocationMap(el)
+    })
   })
 
   let resizeTimer: ReturnType<typeof setTimeout>
   window.addEventListener('resize', () => {
     clearTimeout(resizeTimer)
     resizeTimer = setTimeout(() => {
-      document.querySelectorAll<HTMLElement>('.location-map').forEach(initLocationMap)
+      if (locationMapInstances.size === 0)
+        return
+      document.querySelectorAll<HTMLElement>('.location-map').forEach((el) => {
+        void initLocationMap(el)
+      })
     }, 300)
   })
 
-  initAllLocationMaps()
+  if (document.readyState === 'loading')
+    document.addEventListener('DOMContentLoaded', scheduleLocationMaps, { once: true })
+  else
+    scheduleLocationMaps()
 </script>
 
 <style>
